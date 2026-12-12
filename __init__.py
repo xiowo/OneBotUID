@@ -12,12 +12,12 @@ from . import commands  # noqa: E402,F401
 from .runtime import adapter_runtime  # noqa: E402
 
 
-@on_core_start
+@on_core_start(priority=-1000)
 async def _start_onebot_adapter() -> None:
     await adapter_runtime.start()
 
 
-@on_core_shutdown
+@on_core_shutdown(priority=20)
 async def _stop_onebot_adapter() -> None:
     await adapter_runtime.stop()
     logger.info("[OneBotUID] 插件已退出")
