@@ -34,6 +34,9 @@ class OutboundSender:
         self._nickname = nickname
         self._carry_self_id = True
 
+    def apply_settings(self, settings: Settings) -> None:
+        self._settings = settings
+
     async def __call__(self, payload: bytes) -> None:
         await self.dispatch(payload)
 

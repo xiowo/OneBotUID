@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneBotUID · 控制中心</title>
+    <script src="/plugin-pages/_sdk/gshub-plugin.js"></script>
+    <script>
+        document.write('<link rel="stylesheet" href="./app.css?v=' + Date.now() + '">');
+    </script>
+</head>
+
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="brand"><span class="brand-icon">🦊</span><span>OneBotUID</span></div>
+            <nav class="nav" aria-label="页面导航">
+                <button class="nav-item active" type="button" aria-current="page">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="8" r="3" />
+                        <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
+                        <path d="M18 8v6M15 11h6" />
+                    </svg>
+                    <span>好友与入群邀请</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div>
+                    <h1>控制中心</h1>
+                    <p>按 Bot 查看协议端上报的好友申请与入群邀请</p>
+                </div>
+                <div class="top-actions">
+                    <label class="auto-refresh">
+                        <input id="autoRefresh" type="checkbox" checked />
+                        <span>自动刷新</span>
+                    </label>
+                    <select id="themeSelect" class="theme-select" aria-label="页面主题">
+                        <option value="global">跟随全局</option>
+                        <option value="light">浅色</option>
+                        <option value="dark">深色</option>
+                    </select>
+                    <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
+                </div>
+            </header>
+
+            <section class="content">
+                <div class="inner">
+                    <div id="configHint" class="hint-bar">正在读取申请处理配置…</div>
+
+                    <div class="toolbar">
+                        <div class="field bot-field">
+                            <span>Bot</span>
+                            <div id="botFilter" class="ob-select" role="combobox" aria-label="按 Bot 筛选" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
+                                <span id="botFilterValue" class="ob-select-value">全部 Bot</span>
+                                <svg class="ob-select-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+                                <div id="botFilterMenu" class="ob-select-menu" role="listbox"></div>
+                            </div>
+                        </div>
+                        <div id="kindFilter" class="segments" role="group" aria-label="申请类型">
+                            <button class="btn active" type="button" data-kind="" aria-pressed="true">全部类型</button>
+                            <button class="btn" type="button" data-kind="friend" aria-pressed="false">好友申请</button>
+                            <button class="btn" type="button" data-kind="invite" aria-pressed="false">入群邀请</button>
+                        </div>
+                        <div id="statusFilter" class="segments" role="group" aria-label="处理状态">
+                            <button class="btn active" type="button" data-status="pending" aria-pressed="true">待处理</button>
+                            <button class="btn" type="button" data-status="handled" aria-pressed="false">已处理</button>
+                            <button class="btn" type="button" data-status="" aria-pressed="false">全部状态</button>
+                        </div>
+                        <button id="clearBtn" class="btn clear-danger" type="button">清理已处理</button>
+                    </div>
+
+                    <div class="section-head">
+                        <div>
+                            <h2>申请列表</h2>
+                        </div>
+                        <span id="requestCount" class="count">0 条</span>
+                    </div>
+
+                    <div id="requestList" class="request-list" aria-busy="false">
+                        <div class="empty">正在读取申请…</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <div id="confirmMask" class="modal-mask" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <h3 id="confirmTitle">确认操作</h3>
+            <p id="confirmText"></p>
+            <div class="modal-actions">
+                <button id="confirmCancel" class="btn subtle" type="button">取消</button>
+                <button id="confirmOk" class="btn danger-solid" type="button">确定</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.write('<script src="./app.js?v=' + Date.now() + '"><\/script>');
+    </script>
+</body>
+
+</html>

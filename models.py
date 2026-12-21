@@ -18,6 +18,9 @@ class ObEvent(msgspec.Struct):
     message_type: str = ""
     sub_type: str = ""
     notice_type: str = ""
+    request_type: str = ""
+    flag: int | str | None = None
+    comment: str | None = None
     self_id: int | str = 0
     user_id: int | str = 0
     group_id: int | str | None = None

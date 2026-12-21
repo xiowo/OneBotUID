@@ -116,6 +116,17 @@ CONFIG_DEFAULT: dict[str, GSC] = {
         desc="收到引用回复时调用 get_msg 取被引用消息的内容，关闭可省一次接口调用。",
         data=True,
     ),
+    "_DividerRequest": GsDivider("好友与群申请", ""),
+    "auto_approve_friend": GsBoolConfig(
+        title="自动同意好友申请",
+        desc="开启后收到好友申请就直接同意；关闭则只记录到「控制中心」页面，由你手动处理。",
+        data=False,
+    ),
+    "auto_approve_master_invite": GsBoolConfig(
+        title="自动同意主人邀请入群",
+        desc="核心配置 masters 里的主人邀请机器人入群时自动同意，其余入群邀请仍需手动处理。",
+        data=True,
+    ),
     "_DividerProfile": GsDivider("群资料缓存", ""),
     "info_cache_hours": GsIntConfig(
         title="群资料缓存时长",
@@ -311,6 +322,8 @@ class Settings:
     reconnect_interval: int
     max_reconnect: int
     quote_fetch: bool
+    auto_approve_friend: bool
+    auto_approve_master_invite: bool
     custom_image_summary: str
     node_qq: str
     node_name: str
@@ -377,6 +390,8 @@ def _build_settings(row: dict[str, GSC], mode: str) -> Settings:
         reconnect_interval=max(1, _as_int(_global("reconnect_interval"), 5)),
         max_reconnect=max(0, _as_int(_global("max_reconnect"), 0)),
         quote_fetch=bool(_global("quote_fetch")),
+        auto_approve_friend=_global_bool("auto_approve_friend"),
+        auto_approve_master_invite=_global_bool("auto_approve_master_invite", True),
         custom_image_summary=_custom("custom_image_summary"),
         node_qq=_custom("node_qq").strip(),
         node_name=_custom("node_name").strip(),
@@ -396,6 +411,11 @@ def _global(name: str) -> object:
     if isinstance(item, GsConfig):
         return item.data
     return None
+
+
+def _global_bool(name: str, default: bool = False) -> bool:
+    value = _global(name)
+    return default if value is None else bool(value)
 
 
 def _custom(name: str) -> str:

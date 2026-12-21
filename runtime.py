@@ -17,6 +17,7 @@ from .inbound import InboundContext, event_to_receive
 from .outbound import OutboundSender
 from .onebot_api import OneBotApi, response_data
 from .core_bridge import CoreBridge, CoreSocket
+from .request_store import handle_request_event
 
 _QUEUE_MAX = 1000
 _WATCH_INTERVAL = 2.0
@@ -114,6 +115,10 @@ class LinkRunner:
             await api.close()
             return "已断开当前连接，正在重连"
         return "已触发重连，等待协议端就绪"
+
+    def apply_settings(self, settings: Settings) -> None:
+        self.settings = settings
+        self._sender.apply_settings(settings)
 
     @property
     def title(self) -> str:
@@ -365,6 +370,14 @@ class LinkRunner:
         self._adopt_event_self_id(api, event)
 
         settings = self.settings
+        if event.post_type == "request":
+            await handle_request_event(
+                event,
+                api,
+                settings,
+                bot_self_id=self._event_self_id(api, event),
+            )
+            return
         if event.post_type == "message" and event.group_id:
             profile_cache.schedule(
                 api,
@@ -383,6 +396,34 @@ class LinkRunner:
         msg = await event_to_receive(event, ctx)
         if msg is not None:
             await self._bridge.push(msg)
+
+    def _event_self_id(self, api: OneBotApi, event: ObEvent) -> str:
+        """request 事件的归属 Bot"""
+        self_id = sid(event.self_id)
+        if self_id and self_id != "0":
+            return self_id
+        for key, item in self._apis.items():
+            if item is api:
+                return key
+        return self._self_id
+
+    def bot_entries(self) -> list[dict[str, object]]:
+        """当前连接下的 Bot，供控制台页面按 Bot 筛选。"""
+        online = self._connected_at is not None
+        ids = [key for key in self._apis if key and not key.startswith("conn-")]
+        if not ids and self._self_id:
+            ids = [self._self_id]
+        if not ids:
+            ids = [""]
+        return [
+            {
+                "self_id": self_id,
+                "route_bot_id": self.settings.route_bot_id,
+                "label": self.settings.label,
+                "online": online and bool(self_id),
+            }
+            for self_id in ids
+        ]
 
     def _adopt_event_self_id(self, api: OneBotApi, event: ObEvent) -> None:
         if not self.settings.is_server:
@@ -458,6 +499,23 @@ class AdapterManager:
             return next(iter(self._runners.values())).find_api("")
         return None
 
+    def find_api_for(self, route_bot_id: str = "", self_id: str = "") -> Optional[OneBotApi]:
+        """按申请记录里的连接标识优先定位 Bot，找不到再全局按 self_id 兜底。"""
+        runner = self._runners.get(route_bot_id) if route_bot_id else None
+        if runner is None and len(self._runners) == 1:
+            runner = next(iter(self._runners.values()))
+        if runner is not None:
+            api = runner.find_api(self_id)
+            if api is not None:
+                return api
+        return self.find_api(self_id) if self_id else None
+
+    def list_bots(self) -> list[dict[str, object]]:
+        out: list[dict[str, object]] = []
+        for runner in self._runners.values():
+            out.extend(runner.bot_entries())
+        return out
+
     async def force_reconnect(self, route_bot_id: Optional[str] = None) -> str:
         runner = self.runner_of(route_bot_id)
         if runner is None:
@@ -485,12 +543,18 @@ class AdapterManager:
 
         for route, runner in list(self._runners.items()):
             target = wanted.get(route)
-            if target is not None and target == runner.settings:
+            if target is None:
+                self._runners.pop(route, None)
+                await runner.stop()
                 continue
-            self._runners.pop(route, None)
-            await runner.stop()
-            if target is not None:
-                logger.info(f"[OneBotUID] 连接 {target.label} 配置已变更，重启该连接")
+            if _needs_reconnect(runner.settings, target):
+                self._runners.pop(route, None)
+                await runner.stop()
+                logger.info(f"[OneBotUID] 连接 {target.label} 连接参数已变更，重启该连接")
+                continue
+            if target != runner.settings:
+                runner.apply_settings(target)
+                logger.info("[OneBotUID] 配置已更新")
 
         for route, settings in wanted.items():
             if route in self._runners:
@@ -499,6 +563,20 @@ class AdapterManager:
             self._runners[route] = runner
             await runner.start()
             logger.info(f"[OneBotUID] 连接 {settings.label} 已启动（{settings.endpoint}）")
+
+
+def _needs_reconnect(old: Settings, new: Settings) -> bool:
+    if old.is_server != new.is_server:
+        return True
+    if (
+        old.enable != new.enable
+        or old.connection_mode != new.connection_mode
+        or old.route_bot_id != new.route_bot_id
+    ):
+        return True
+    if new.is_server:
+        return old.listen_host != new.listen_host or old.listen_port != new.listen_port
+    return old.ws_url != new.ws_url or old.access_token != new.access_token
 
 
 def _no_runner_text(runners: dict[str, LinkRunner]) -> str:

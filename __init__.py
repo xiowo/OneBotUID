@@ -8,7 +8,10 @@ Plugins(
     allow_empty_prefix=False,
 )
 
-from . import commands  # noqa: E402,F401
+from . import (  # noqa: E402,F401
+    webui,  # noqa: F401
+    commands,  # noqa: F401
+)
 from .runtime import adapter_runtime  # noqa: E402
 
 
