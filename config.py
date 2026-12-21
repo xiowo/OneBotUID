@@ -13,6 +13,7 @@ from gsuid_core.utils.plugins_config.models import (
     GsIntConfig,
     GsStrConfig,
     GsBoolConfig,
+    GsListStrConfig,
     GsRepeatGroupConfig,
 )
 from gsuid_core.utils.plugins_config.gs_config import StringConfig
@@ -115,6 +116,22 @@ CONFIG_DEFAULT: dict[str, GSC] = {
         title="回查引用正文",
         desc="收到引用回复时调用 get_msg 取被引用消息的内容，关闭可省一次接口调用。",
         data=True,
+    ),
+    "_DividerFilter": GsDivider("黑名单与群组", ""),
+    "command_prefix": GsStrConfig(
+        title="命令前缀",
+        desc="群内管理指令前缀，例如设为 #早柚 则可用 #早柚拉黑 @用户、#早柚群开启；留空则关闭这些群内指令。",
+        data="#早柚",
+    ),
+    "blacklist": GsListStrConfig(
+        title="黑名单",
+        desc="黑名单里的 QQ 号消息会被直接忽略；也可以在群里用 #早柚拉黑 @用户 增删。",
+        data=[],
+    ),
+    "master_forward_when_disabled": GsBoolConfig(
+        title="主人正常转发",
+        desc="开启后群被关闭时仍转发主人的消息。",
+        data=False,
     ),
     "_DividerRequest": GsDivider("好友与群申请", ""),
     "auto_approve_friend": GsBoolConfig(
@@ -423,6 +440,29 @@ def _custom(name: str) -> str:
     if isinstance(item, GsConfig):
         return str(item.data or "")
     return ""
+
+
+def blacklist_list() -> list[str]:
+    item = onebot_config.config.get("blacklist")
+    if isinstance(item, GsListStrConfig):
+        return [str(uid).strip() for uid in item.data if str(uid).strip()]
+    return []
+
+
+def set_blacklist(user_ids: list[str]) -> None:
+    cleaned = list(dict.fromkeys(str(uid).strip() for uid in user_ids if str(uid).strip()))
+    onebot_config.set_config("blacklist", cleaned)
+
+
+def command_prefix() -> str:
+    item = onebot_config.config.get("command_prefix")
+    if isinstance(item, GsStrConfig):
+        return str(item.data or "").strip()
+    return "#早柚"
+
+
+def master_forward_when_disabled() -> bool:
+    return _global_bool("master_forward_when_disabled")
 
 
 def _as_int(value: object, default: int) -> int:

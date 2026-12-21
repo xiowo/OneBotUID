@@ -7,11 +7,16 @@
     var THEME_KEY = 'onebotuid.theme';
 
     var state = {
+        currentTab: 'requests',
         bots: [],
         requests: [],
         config: {},
         total: 0,
         filters: { bot: '', kind: '', status: 'pending' },
+        groups: [],
+        groupSearch: '',
+        groupFilter: 'all',
+        groupsBusy: false,
         busy: false,
         acting: false,
     };
@@ -151,7 +156,8 @@
             ? '已配置 ' + masters + ' 位主人'
             : '<strong>核心 masters 尚未配置，主人邀请不会自动同意</strong>';
         $('configHint').innerHTML = '自动同意好友申请：<strong>' + friend + '</strong>　·　'
-            + '主人邀请入群自动同意：<strong>' + master + '</strong>（' + extra + '）';
+            + '主人邀请入群自动同意：<strong>' + master + '</strong>（' + extra + '）　·　'
+            + '黑名单：<strong>' + Number(cfg.blacklist_count || 0) + ' 人</strong>';
     }
 
     function typeInfo(row) {
@@ -255,6 +261,77 @@
         $('footerStatus').textContent = '共 ' + state.total + ' 条记录';
     }
 
+    function renderGroups() {
+        var list = $('groupList');
+        var rows = filteredGroups();
+        if (!state.groups.length) {
+            list.innerHTML = '<div class="empty">暂无群组，协议端在线后点击刷新读取群列表</div>';
+        } else if (!rows.length) {
+            list.innerHTML = '<div class="empty">当前筛选下没有群组</div>';
+        } else {
+            list.innerHTML = rows.map(renderGroupCard).join('');
+            bindGroupAvatarFallback();
+        }
+        $('groupCount').textContent = rows.length + ' 个';
+        $('footerStatus').textContent = '共 ' + state.groups.length + ' 个群组';
+        $('saveGroupsBtn').hidden = !state.groups.some(function (group) { return group.dirty; });
+    }
+
+    function filteredGroups() {
+        var rows = state.groups;
+        var keyword = state.groupSearch.trim().toLowerCase();
+        if (keyword) {
+            rows = rows.filter(function (group) {
+                return String(group.group_name || '').toLowerCase().indexOf(keyword) >= 0
+                    || String(group.group_id).indexOf(keyword) >= 0;
+            });
+        }
+        if (state.groupFilter === 'enabled') {
+            rows = rows.filter(function (group) { return group.enabled; });
+        } else if (state.groupFilter === 'disabled') {
+            rows = rows.filter(function (group) { return !group.enabled; });
+        }
+        return rows;
+    }
+
+    function renderGroupCard(group) {
+        var gid = String(group.group_id || '');
+        var name = String(group.group_name || gid);
+        var count = Number(group.member_count || 0);
+        var avatarUrl = /^\d+$/.test(gid)
+            ? 'https://p.qlogo.cn/gh/' + encodeURIComponent(gid) + '/' + encodeURIComponent(gid) + '/100'
+            : '';
+        var avatar = avatarUrl
+            ? '<img class="group-avatar" data-fallback="' + escapeHtml(name.charAt(0) || '群') + '" src="'
+                + escapeHtml(avatarUrl) + '" alt="">'
+            : '<div class="group-avatar fallback">' + escapeHtml(name.charAt(0) || '群') + '</div>';
+        var meta = escapeHtml(gid) + (count > 0 ? ' · ' + count + ' 人' : '');
+        return '<article class="group-card">'
+            + '<div class="group-head">' + avatar
+            + '<div class="group-main"><div class="group-name" title="' + escapeHtml(name) + '">'
+            + escapeHtml(name) + '</div><div class="group-meta">' + meta + '</div></div>'
+            + '<label class="toggle-switch" title="' + (group.enabled ? '点击关闭该群转发' : '点击开启该群转发') + '">'
+            + '<input type="checkbox" data-group-toggle="' + escapeHtml(gid) + '"'
+            + (group.enabled ? ' checked' : '') + '>'
+            + '<span class="toggle-slider"></span></label></div>'
+            + '<label class="group-prefix"><span>转发前缀</span>'
+            + '<input class="input" type="text" data-group-prefix="' + escapeHtml(gid) + '" value="'
+            + escapeHtml(group.forward_prefix || '') + '" placeholder="留空则转发全部消息"></label>'
+            + '</article>';
+    }
+
+    function bindGroupAvatarFallback() {
+        var images = $('groupList').querySelectorAll('img[data-fallback]');
+        Array.prototype.forEach.call(images, function (img) {
+            img.addEventListener('error', function () {
+                var fallback = document.createElement('div');
+                fallback.className = 'group-avatar fallback';
+                fallback.textContent = img.getAttribute('data-fallback') || '群';
+                if (img.parentNode) img.parentNode.replaceChild(fallback, img);
+            });
+        });
+    }
+
     async function load(silent) {
         if (state.busy || state.acting) return;
         state.busy = true;
@@ -277,6 +354,157 @@
             $('requestList').setAttribute('aria-busy', 'false');
         }
     }
+
+    async function loadGroups(silent) {
+        if (state.groupsBusy || state.acting) return;
+        state.groupsBusy = true;
+        $('groupList').setAttribute('aria-busy', 'true');
+        try {
+            var data = await call('/groups');
+            var rows = data.groups || [];
+            state.groups = rows.map(function (group) {
+                var prefix = group.forward_prefix || '';
+                return Object.assign({}, group, {
+                    forward_prefix: prefix,
+                    saved_forward_prefix: prefix,
+                    dirty: false,
+                });
+            });
+            renderGroups();
+        } catch (err) {
+            var message = err && err.message ? err.message : '读取群组失败';
+            if (!silent) {
+                $('groupList').innerHTML = '<div class="empty">读取失败：' + escapeHtml(message) + '</div>';
+            }
+            showToast(message, true);
+        } finally {
+            state.groupsBusy = false;
+            $('groupList').setAttribute('aria-busy', 'false');
+        }
+    }
+
+    function findGroup(groupId) {
+        return state.groups.filter(function (group) {
+            return String(group.group_id) === String(groupId);
+        })[0] || null;
+    }
+
+    function postJson(path, body) {
+        return call(path, {
+            method: 'POST',
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+        });
+    }
+
+    async function toggleGroup(groupId, enabled) {
+        var group = findGroup(groupId);
+        if (!group || state.acting) return;
+        group.enabled = enabled;
+        state.acting = true;
+        try {
+            await postJson('/groups/' + encodeURIComponent(groupId) + '/config', {
+                enabled: enabled,
+                group_name: group.group_name || '',
+            });
+            showToast('群组 ' + (group.group_name || groupId) + ' 已' + (enabled ? '启用' : '禁用'));
+        } catch (err) {
+            group.enabled = !enabled;
+            showToast(err && err.message ? err.message : '更新群配置失败', true);
+        } finally {
+            state.acting = false;
+            renderGroups();
+        }
+    }
+
+    async function saveGroupPrefixes() {
+        var dirtyGroups = state.groups.filter(function (group) { return group.dirty; });
+        if (!dirtyGroups.length || state.acting) return;
+        state.acting = true;
+        try {
+            for (var i = 0; i < dirtyGroups.length; i++) {
+                var group = dirtyGroups[i];
+                var prefix = group.forward_prefix || '';
+                await postJson('/groups/' + encodeURIComponent(group.group_id) + '/config', {
+                    forward_prefix: prefix,
+                    group_name: group.group_name || '',
+                });
+                group.saved_forward_prefix = prefix;
+                group.dirty = false;
+            }
+            showToast('已保存 ' + dirtyGroups.length + ' 个群组的转发前缀');
+            renderGroups();
+        } catch (err) {
+            showToast(err && err.message ? err.message : '保存转发前缀失败', true);
+            state.acting = false;
+            await loadGroups(true);
+        } finally {
+            state.acting = false;
+        }
+    }
+
+    async function batchGroups(enabled) {
+        if (!state.groups.length || state.acting) return;
+        var actionText = enabled ? '开启' : '关闭';
+        var ok = await askConfirm(
+            '批量' + actionText + '群组',
+            '确定要' + actionText + '全部 ' + state.groups.length + ' 个群组吗？',
+            '全部' + actionText
+        );
+        if (!ok) return;
+        var groupIds = state.groups.map(function (group) { return group.group_id; });
+        state.acting = true;
+        try {
+            await postJson('/groups/bulk-config', { enabled: enabled, group_ids: groupIds });
+            state.groups.forEach(function (group) { group.enabled = enabled; });
+            showToast('已' + actionText + '全部群组');
+        } catch (err) {
+            showToast(err && err.message ? err.message : '批量更新失败', true);
+        } finally {
+            state.acting = false;
+            renderGroups();
+        }
+    }
+
+    function loadActive(silent) {
+        if (state.currentTab === 'groups') return loadGroups(silent);
+        return load(silent);
+    }
+
+    var TAB_META = {
+        requests: { title: '控制中心', subtitle: '按 Bot 查看协议端上报的好友申请与入群邀请' },
+        groups: { title: '群组管理', subtitle: '配置每个群是否转发消息以及群转发前缀' },
+    };
+
+    function switchTab(tab) {
+        if (!TAB_META[tab] || tab === state.currentTab) return;
+        state.currentTab = tab;
+        var navItems = document.querySelectorAll('.nav-item[data-tab]');
+        Array.prototype.forEach.call(navItems, function (item) {
+            var active = item.getAttribute('data-tab') === tab;
+            item.classList.toggle('active', active);
+            if (active) item.setAttribute('aria-current', 'page');
+            else item.removeAttribute('aria-current');
+        });
+        $('requestsView').hidden = tab !== 'requests';
+        $('groupsView').hidden = tab !== 'groups';
+        $('pageTitle').textContent = TAB_META[tab].title;
+        $('pageSubtitle').textContent = TAB_META[tab].subtitle;
+        if (tab === 'groups') {
+            $('footerStatus').textContent = '读取群组中…';
+            loadGroups();
+        } else {
+            $('footerStatus').textContent = '共 ' + state.total + ' 条记录';
+            load(true);
+        }
+    }
+
+    var navButtons = document.querySelectorAll('.nav-item[data-tab]');
+    Array.prototype.forEach.call(navButtons, function (item) {
+        item.addEventListener('click', function () {
+            switchTab(item.getAttribute('data-tab'));
+        });
+    });
 
     async function act(action, id) {
         if (state.acting) return;
@@ -363,7 +591,49 @@
         });
     }
 
-    on('refreshBtn', 'click', function () { load(); });
+    on('refreshBtn', 'click', function () { loadActive(); });
+
+    on('groupSearch', 'input', function (event) {
+        state.groupSearch = event.target.value || '';
+        renderGroups();
+    });
+
+    on('groupFilter', 'click', function (event) {
+        var btn = event.target.closest('button[data-filter]');
+        if (!btn) return;
+        state.groupFilter = btn.getAttribute('data-filter');
+        setActive('groupFilter', btn);
+        renderGroups();
+    });
+
+    on('groupList', 'change', function (event) {
+        var input = event.target.closest('input[data-group-toggle]');
+        if (!input) return;
+        toggleGroup(input.getAttribute('data-group-toggle'), input.checked);
+    });
+
+    on('groupList', 'input', function (event) {
+        var input = event.target.closest('input[data-group-prefix]');
+        if (!input) return;
+        var group = findGroup(input.getAttribute('data-group-prefix'));
+        if (!group) return;
+        group.forward_prefix = input.value || '';
+        group.dirty = group.forward_prefix !== (group.saved_forward_prefix || '');
+        $('saveGroupsBtn').hidden = !state.groups.some(function (item) { return item.dirty; });
+    });
+
+    on('groupList', 'keydown', function (event) {
+        var input = event.target.closest('input[data-group-prefix]');
+        if (input && event.key === 'Enter') {
+            event.preventDefault();
+            input.blur();
+            saveGroupPrefixes();
+        }
+    });
+
+    on('batchEnableBtn', 'click', function () { batchGroups(true); });
+    on('batchDisableBtn', 'click', function () { batchGroups(false); });
+    on('saveGroupsBtn', 'click', function () { saveGroupPrefixes(); });
 
     on('clearBtn', 'click', async function () {
         if (!(await askConfirm('清理已处理记录', '清理所有已处理（已同意 / 已拒绝 / 失败）的记录？', '清理'))) return;
@@ -382,7 +652,7 @@
 
     setInterval(function () {
         if (!$('autoRefresh').checked || document.visibilityState !== 'visible') return;
-        load(true);
+        if (state.currentTab === 'requests') load(true);
     }, REFRESH_MS);
 
     var themeMode = 'global';

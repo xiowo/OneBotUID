@@ -6,6 +6,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
+from .config import blacklist_list
 from .runtime import current_runtime
 
 sv = SV("OneBotUID", pm=0, area="ALL")
@@ -13,7 +14,9 @@ sv = SV("OneBotUID", pm=0, area="ALL")
 
 @sv.on_command("状态", block=True)
 async def onebot_status(bot: Bot, ev: Event) -> None:
-    await bot.send(f"[OneBotUID]\n{current_runtime().describe(ev.WS_BOT_ID)}")
+    await bot.send(
+        f"[OneBotUID]\n{current_runtime().describe(ev.WS_BOT_ID)}\n黑名单人数: {len(blacklist_list())}"
+    )
 
 
 @sv.on_command("重连", block=True)

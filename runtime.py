@@ -10,7 +10,7 @@ import gsuid_core
 from gsuid_core.logger import logger
 from gsuid_core.shutdown import shutdown_event
 
-from . import profile_cache
+from . import guard, profile_cache
 from .config import Settings, load_links
 from .models import ObEvent, sid
 from .inbound import InboundContext, event_to_receive
@@ -378,6 +378,17 @@ class LinkRunner:
                 bot_self_id=self._event_self_id(api, event),
             )
             return
+
+        if event.post_type in ("message", "notice") and guard.is_blacklisted_event(event):
+            logger.debug(f"[OneBotUID] 用户 {sid(event.user_id)} 在黑名单中，已忽略其消息")
+            return
+        if await guard.handle_command(event, api):
+            return
+        filtered = guard.filter_group_event(event)
+        if filtered is None:
+            return
+        event = filtered
+
         if event.post_type == "message" and event.group_id:
             profile_cache.schedule(
                 api,
@@ -424,6 +435,12 @@ class LinkRunner:
             }
             for self_id in ids
         ]
+
+    def api_entries(self) -> list[tuple[str, OneBotApi]]:
+        """当前已连接的协议端，供控制台读取群列表。"""
+        if not self.settings.is_server:
+            return [(self._self_id, self._api)] if self._api is not None else []
+        return [(key, item) for key, item in self._apis.items() if item.connected]
 
     def _adopt_event_self_id(self, api: OneBotApi, event: ObEvent) -> None:
         if not self.settings.is_server:
@@ -514,6 +531,12 @@ class AdapterManager:
         out: list[dict[str, object]] = []
         for runner in self._runners.values():
             out.extend(runner.bot_entries())
+        return out
+
+    def api_entries(self) -> list[tuple[str, OneBotApi]]:
+        out: list[tuple[str, OneBotApi]] = []
+        for runner in self._runners.values():
+            out.extend(runner.api_entries())
         return out
 
     async def force_reconnect(self, route_bot_id: Optional[str] = None) -> str:
