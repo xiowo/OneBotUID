@@ -26,6 +26,7 @@ class ObEvent(msgspec.Struct):
     group_id: int | str | None = None
     operator_id: int | str | None = None
     target_id: int | str | None = None
+    duration: int | float | str | None = None
     message_id: int | str = 0
     message: list[ObSegment] | str | None = None
     raw_message: str = ""
@@ -59,4 +60,8 @@ def pick(seg: ObSegment, *keys: str) -> str:
 
 
 def id_param(value: str) -> int | str:
-    return int(value) if value.isdigit() else value
+    text = value.strip()
+    body = text[1:] if text[:1] in ("-", "+") else text
+    if body.isdecimal():
+        return int(text)
+    return value

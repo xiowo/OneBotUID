@@ -56,6 +56,23 @@ def _sid_or(value: object, fallback: str) -> str:
     return text if text and text != "0" else fallback
 
 
+def _ban_duration(raw: object) -> int:
+    """归一成非负秒数，非法值按 0 处理。"""
+    if raw is None or isinstance(raw, bool):
+        return 0
+    if isinstance(raw, (int, float)):
+        try:
+            return max(int(raw), 0)
+        except (ValueError, OverflowError):
+            return 0
+    if isinstance(raw, str):
+        try:
+            return max(int(raw.strip()), 0)
+        except ValueError:
+            return 0
+    return 0
+
+
 async def event_to_receive(event: ObEvent, ctx: InboundContext) -> Optional[MessageReceive]:
     if event.post_type == "message":
         return await _from_message(event, ctx)
@@ -520,6 +537,10 @@ def _from_notice(event: ObEvent, ctx: InboundContext) -> Optional[MessageReceive
         name = "user_join_group"
     elif event.notice_type == "group_decrease":
         name = "user_exit_group"
+    elif event.notice_type == "group_ban":
+        name = "group_ban"
+    elif event.notice_type == "group_recall":
+        name = "group_recall"
     elif event.notice_type == "notify" and event.sub_type == "poke":
         name = "poke"
     else:
@@ -530,17 +551,27 @@ def _from_notice(event: ObEvent, ctx: InboundContext) -> Optional[MessageReceive
         return None
 
     group_id = sid(event.group_id)
-    data: dict[str, str] = {"user_id": user_id}
+    data: dict[str, object] = {"user_id": user_id}
     if group_id:
         data["group_id"] = group_id
     operator_id = sid(event.operator_id)
     if operator_id:
         data["operator_id"] = operator_id
-    if event.sub_type:
+    if event.sub_type and name not in ("group_ban", "group_recall"):
         data["sub_type"] = event.sub_type
     self_id = _sid_or(event.self_id, ctx.self_id)
     if name == "poke":
         data["target_id"] = _sid_or(event.target_id, self_id)
+    elif name == "group_recall":
+        message_id = sid(event.message_id)
+        if message_id and message_id != "0":
+            data["message_id"] = message_id
+    elif name == "user_exit_group":
+        data["kick"] = event.sub_type in ("kick", "kick_me")
+    elif name == "group_ban":
+        duration = 0 if event.sub_type == "lift" else _ban_duration(event.duration)
+        if duration > 0 or event.sub_type == "lift":
+            data["duration"] = duration
 
     return MessageReceive(
         bot_id=ctx.platform_bot_id,

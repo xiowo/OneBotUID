@@ -82,6 +82,7 @@ class OneBotApi:
     ) -> dict[str, object] | None:
         conn = self._conn
         if conn is None:
+            logger.warning(f"[OneBotUID] 接口 {action} 未发送: 协议端未连接")
             return None
 
         self._seq += 1
@@ -163,8 +164,14 @@ def response_failed(resp: dict[str, object] | None) -> bool:
     if resp is None:
         return True
     retcode = resp.get("retcode")
-    if isinstance(retcode, int) and retcode not in (0, 1):
+    failed = False
+    if not isinstance(retcode, bool) and isinstance(retcode, (int, str)):
+        code: object = retcode.strip() if isinstance(retcode, str) else retcode
+        if code != "":
+            failed = code not in (0, 1, "0", "1")
+    if not failed and resp.get("status") == "failed":
+        failed = True
+    if failed:
         message = resp.get("wording") or resp.get("message") or ""
         logger.warning(f"[OneBotUID] 接口返回失败 retcode={retcode} {message}")
-        return True
-    return False
+    return failed

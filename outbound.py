@@ -36,6 +36,7 @@ class OutboundSender:
 
     def apply_settings(self, settings: Settings) -> None:
         self._settings = settings
+        self._carry_self_id = True
 
     async def __call__(self, payload: bytes) -> None:
         await self.dispatch(payload)
@@ -53,10 +54,13 @@ class OutboundSender:
 
         head = content[0]
         if len(content) == 1 and head.type == "excute_delete_message":
-            await self._delete(head.data, send.bot_self_id)
+            await self._delete(head.data, send)
             return
         if len(content) == 1 and head.type == "excute_ban_user":
-            await self._ban(head.data, send.bot_self_id)
+            await self._ban(head.data, send)
+            return
+        if len(content) == 1 and head.type == "excute_kick_user":
+            await self._kick(head.data, send)
             return
         if head.type is not None and head.type.startswith(_LOG_PREFIX):
             self._log(head.type, head.data)
@@ -119,10 +123,14 @@ class OutboundSender:
         resp = await api.call(action, {**params, "self_id": id_param(self_id)})
         if resp is None or not response_failed(resp):
             return resp
+        if not _self_id_rejected(resp):
+            return resp
 
-        self._carry_self_id = False
-        logger.debug(f"[OneBotUID] 协议端不接受 self_id 参数，后续发送不再携带（接口 {action}）")
-        return await api.call(action, params)
+        retry = await api.call(action, params)=
+        if retry is not None and not response_failed(retry):
+            self._carry_self_id = False
+            logger.debug(f"[OneBotUID] 协议端不接受 self_id 参数，后续发送不再携带（接口 {action}）")
+        return retry
 
     async def _send_forward(
         self,
@@ -166,21 +174,26 @@ class OutboundSender:
         )
         await self._push(msg)
 
-    async def _delete(self, data: object, self_id: str) -> None:
+    async def _delete(self, data: object, send: MessageSend) -> None:
         if not isinstance(data, dict):
+            await self._control_error(send, "控制包参数不完整")
             return
         message_id = sid(data.get("message_id"))
         if not message_id:
+            await self._control_error(send, "缺少 message_id")
             return
-        await self._request("delete_msg", {"message_id": id_param(message_id)}, self_id)
+        resp = await self._request("delete_msg", {"message_id": id_param(message_id)}, send.bot_self_id)
+        await self._control_receipt(send, resp)
 
-    async def _ban(self, data: object, self_id: str) -> None:
+    async def _ban(self, data: object, send: MessageSend) -> None:
         if not isinstance(data, dict):
+            await self._control_error(send, "控制包参数不完整")
             return
         user_id = sid(data.get("user_id"))
         group_id = sid(data.get("group_id"))
         duration = data.get("duration")
         if not user_id or not group_id:
+            await self._control_error(send, "缺少 user_id 或 group_id")
             return
         if isinstance(duration, str) and duration.isdigit():
             seconds = int(duration)
@@ -188,16 +201,56 @@ class OutboundSender:
             seconds = duration
         else:
             logger.warning("[OneBotUID] 禁言控制包 duration 非法，已忽略")
+            await self._control_error(send, "禁言时长非法")
             return
-        await self._request(
+        resp = await self._request(
             "set_group_ban",
             {
                 "group_id": id_param(group_id),
                 "user_id": id_param(user_id),
                 "duration": seconds,
             },
-            self_id,
+            send.bot_self_id,
         )
+        await self._control_receipt(send, resp)
+
+    async def _kick(self, data: object, send: MessageSend) -> None:
+        if not isinstance(data, dict):
+            await self._control_error(send, "控制包参数不完整")
+            return
+        user_id = sid(data.get("user_id"))
+        group_id = sid(data.get("group_id"))
+        if not user_id or not group_id:
+            await self._control_error(send, "缺少 user_id 或 group_id")
+            return
+        resp = await self._request(
+            "set_group_kick",
+            {
+                "group_id": id_param(group_id),
+                "user_id": id_param(user_id),
+            },
+            send.bot_self_id,
+        )
+        await self._control_receipt(send, resp)
+
+    async def _control_error(self, send: MessageSend, reason: str) -> None:
+        if not send.echo:
+            return
+        await self._receipt(send, f"__send_error__:{reason}")
+
+    async def _control_receipt(self, send: MessageSend, resp: Optional[dict[str, object]]) -> None:
+        """控制包回执：成功回 ``ok``，失败回 ``__send_error__:<原因>``。"""
+        if not send.echo:
+            return
+        if not resp:
+            await self._receipt(send, "__send_error__:协议端未响应")
+            return
+        if not response_failed(resp):
+            await self._receipt(send, "ok")
+            return
+        raw = resp.get("wording") or resp.get("message")
+        error = raw if isinstance(raw, str) and raw else "平台调用失败"
+        await self._receipt(send, f"__send_error__:{error}")
 
     def _log(self, kind: str, data: object) -> None:
         level = kind[len(_LOG_PREFIX) :].lower()
@@ -272,6 +325,16 @@ class OutboundSender:
             if content:
                 nodes.append(self._make_node(content, default_qq, default_name))
         return nodes
+
+
+def _self_id_rejected(resp: dict[str, object]) -> bool:
+    """仅参数校验类失败才怀疑协议端不认 self_id，权限/业务错误不能据此降级。"""
+    retcode = resp.get("retcode")
+    if retcode in (1400, "1400"):
+        return True
+    raw = resp.get("wording") or resp.get("message") or ""
+    text = raw.lower() if isinstance(raw, str) else ""
+    return any(token in text for token in ("self_id", "invalid param", "unexpected", "unknown field", "extra field"))
 
 
 def _text_segments(raw: str) -> list[dict[str, object]]:
