@@ -169,15 +169,47 @@ select {
     accent-color: var(--ob-primary);
 }
 
-.top-actions {
+.top-head {
     grid-area: topbar;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 16px;
     min-width: 0;
     padding: 0 22px;
     background: var(--ob-surface);
+}
+
+.page-title {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.page-title h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.page-title p {
+    margin: 3px 0 0;
+    color: var(--ob-muted);
+    font-size: 12px;
+}
+
+.page-title h1,
+.page-title p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.top-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: none;
+    gap: 10px;
 }
 
 .main {
@@ -201,23 +233,6 @@ select {
     grid-area: footer;
     padding: 14px 16px;
     background: var(--ob-surface);
-}
-
-.page-head {
-    margin-bottom: 16px;
-}
-
-.page-head h1 {
-    margin: 0 0 4px;
-    font-size: 19px;
-    font-weight: 800;
-}
-
-.page-head p {
-    margin: 0;
-    color: var(--ob-muted);
-    font-size: 12px;
-    line-height: 1.5;
 }
 
 .status-pill {
@@ -939,10 +954,19 @@ select {
         font-size: 16px;
     }
 
-    .top-actions {
+    .top-head {
         grid-area: actions;
+        justify-content: flex-end;
         gap: 6px;
         padding: 10px 12px 8px;
+    }
+
+    .page-title {
+        display: none;
+    }
+
+    .top-actions {
+        gap: 6px;
         flex-wrap: nowrap;
     }
 
@@ -990,14 +1014,6 @@ select {
 
     .container {
         padding: 14px 12px 92px;
-    }
-
-    .page-head {
-        margin-bottom: 12px;
-    }
-
-    .page-head h1 {
-        font-size: 17px;
     }
 
     .sidebar-footer {

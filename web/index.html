@@ -33,17 +33,23 @@
                 <span>群组管理</span>
             </button>
         </nav>
-        <div class="top-actions">
-            <label class="auto-refresh">
-                <input id="autoRefresh" type="checkbox" checked />
-                <span>自动刷新</span>
-            </label>
-            <select id="themeSelect" class="theme-select" aria-label="页面主题">
-                <option value="global">跟随全局</option>
-                <option value="light">浅色</option>
-                <option value="dark">深色</option>
-            </select>
-            <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
+        <div class="top-head">
+            <div class="page-title">
+                <h1 id="pageTitle">控制中心</h1>
+                <p id="pageSubtitle">按 Bot 查看协议端上报的好友申请与入群邀请</p>
+            </div>
+            <div class="top-actions">
+                <label class="auto-refresh">
+                    <input id="autoRefresh" type="checkbox" checked />
+                    <span>自动刷新</span>
+                </label>
+                <select id="themeSelect" class="theme-select" aria-label="页面主题">
+                    <option value="global">跟随全局</option>
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                </select>
+                <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
+            </div>
         </div>
         <div class="sidebar-footer">
             <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
@@ -51,13 +57,6 @@
 
         <main class="main">
             <div class="container">
-                <div class="page-head">
-                    <div>
-                        <h1 id="pageTitle">控制中心</h1>
-                        <p id="pageSubtitle">按 Bot 查看协议端上报的好友申请与入群邀请</p>
-                    </div>
-                </div>
-
                 <section>
                     <div id="requestsView">
                         <div id="configHint" class="hint-bar">正在读取申请处理配置…</div>
