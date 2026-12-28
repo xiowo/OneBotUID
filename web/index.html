@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>OneBotUID · 控制中心</title>
     <script src="/plugin-pages/_sdk/gshub-plugin.js"></script>
     <script>
@@ -13,125 +13,125 @@
 
 <body>
     <div class="layout">
-        <aside class="sidebar">
-            <div class="brand"><span class="brand-icon">🦊</span><span>OneBotUID</span></div>
-            <nav class="nav" aria-label="页面导航">
-                <button class="nav-item active" type="button" data-tab="requests" aria-current="page">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="9" cy="8" r="3" />
-                        <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
-                        <path d="M18 8v6M15 11h6" />
-                    </svg>
-                    <span>好友与入群邀请</span>
-                </button>
-                <button class="nav-item" type="button" data-tab="groups">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="9" cy="8" r="3" />
-                        <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
-                        <circle cx="17" cy="9" r="2.2" />
-                        <path d="M16 14.5c2.7 0 5 1.6 5 4.5" />
-                    </svg>
-                    <span>群组管理</span>
-                </button>
-            </nav>
-            <div class="sidebar-footer">
-                <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
-            </div>
-        </aside>
+        <div class="brand"><span class="brand-icon">🦊</span><span>OneBotUID</span></div>
+        <nav class="nav" aria-label="页面导航">
+            <button class="nav-item active" type="button" data-tab="requests" aria-current="page">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
+                    <path d="M18 8v6M15 11h6" />
+                </svg>
+                <span>好友与入群邀请</span>
+            </button>
+            <button class="nav-item" type="button" data-tab="groups">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
+                    <circle cx="17" cy="9" r="2.2" />
+                    <path d="M16 14.5c2.7 0 5 1.6 5 4.5" />
+                </svg>
+                <span>群组管理</span>
+            </button>
+        </nav>
+        <div class="top-actions">
+            <label class="auto-refresh">
+                <input id="autoRefresh" type="checkbox" checked />
+                <span>自动刷新</span>
+            </label>
+            <select id="themeSelect" class="theme-select" aria-label="页面主题">
+                <option value="global">跟随全局</option>
+                <option value="light">浅色</option>
+                <option value="dark">深色</option>
+            </select>
+            <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
+        </div>
+        <div class="sidebar-footer">
+            <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
+        </div>
 
         <main class="main">
-            <header class="topbar">
-                <div>
-                    <h1 id="pageTitle">控制中心</h1>
-                    <p id="pageSubtitle">按 Bot 查看协议端上报的好友申请与入群邀请</p>
+            <div class="container">
+                <div class="page-head">
+                    <div>
+                        <h1 id="pageTitle">控制中心</h1>
+                        <p id="pageSubtitle">按 Bot 查看协议端上报的好友申请与入群邀请</p>
+                    </div>
                 </div>
-                <div class="top-actions">
-                    <label class="auto-refresh">
-                        <input id="autoRefresh" type="checkbox" checked />
-                        <span>自动刷新</span>
-                    </label>
-                    <select id="themeSelect" class="theme-select" aria-label="页面主题">
-                        <option value="global">跟随全局</option>
-                        <option value="light">浅色</option>
-                        <option value="dark">深色</option>
-                    </select>
-                    <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
-                </div>
-            </header>
 
-            <section class="content">
-                <div id="requestsView" class="inner">
-                    <div id="configHint" class="hint-bar">正在读取申请处理配置…</div>
+                <section>
+                    <div id="requestsView">
+                        <div id="configHint" class="hint-bar">正在读取申请处理配置…</div>
 
-                    <div class="toolbar">
-                        <div class="field bot-field">
-                            <span>Bot</span>
-                            <div id="botFilter" class="ob-select" role="combobox" aria-label="按 Bot 筛选" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
-                                <span id="botFilterValue" class="ob-select-value">全部 Bot</span>
-                                <svg class="ob-select-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
-                                <div id="botFilterMenu" class="ob-select-menu" role="listbox"></div>
+                        <div class="toolbar">
+                            <div class="field bot-field">
+                                <span>Bot</span>
+                                <div id="botFilter" class="ob-select" role="combobox" aria-label="按 Bot 筛选" aria-haspopup="listbox" aria-expanded="false" tabindex="0">
+                                    <span id="botFilterValue" class="ob-select-value">全部 Bot</span>
+                                    <svg class="ob-select-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+                                    <div id="botFilterMenu" class="ob-select-menu" role="listbox"></div>
+                                </div>
                             </div>
-                        </div>
-                        <div id="kindFilter" class="segments" role="group" aria-label="申请类型">
-                            <button class="btn active" type="button" data-kind="" aria-pressed="true">全部类型</button>
-                            <button class="btn" type="button" data-kind="friend" aria-pressed="false">好友申请</button>
-                            <button class="btn" type="button" data-kind="invite" aria-pressed="false">入群邀请</button>
-                        </div>
-                        <div id="statusFilter" class="segments" role="group" aria-label="处理状态">
-                            <button class="btn active" type="button" data-status="pending" aria-pressed="true">待处理</button>
-                            <button class="btn" type="button" data-status="handled" aria-pressed="false">已处理</button>
-                            <button class="btn" type="button" data-status="" aria-pressed="false">全部状态</button>
-                        </div>
-                        <button id="clearBtn" class="btn clear-danger" type="button">清理已处理</button>
-                    </div>
-
-                    <div class="section-head">
-                        <div>
-                            <h2>申请列表</h2>
-                        </div>
-                        <span id="requestCount" class="count">0 条</span>
-                    </div>
-
-                    <div id="requestList" class="request-list" aria-busy="false">
-                        <div class="empty">正在读取申请…</div>
-                    </div>
-                </div>
-
-                <div id="groupsView" class="inner" hidden>
-                    <div class="hint-bar">
-                        群组关闭后不再转发该群消息；转发前缀留空表示转发全部消息，填写后只转发以该前缀开头的消息，转发时自动去掉前缀。
-                    </div>
-
-                    <div class="toolbar">
-                        <div class="field group-search-field">
-                            <span>搜索</span>
-                            <input id="groupSearch" class="input" type="text" placeholder="搜索群名称或群号…" />
-                        </div>
-                        <div class="field">
-                            <span>状态</span>
-                            <div id="groupFilter" class="segments" role="group" aria-label="群组状态筛选">
-                                <button class="btn active" type="button" data-filter="all" aria-pressed="true">全部</button>
-                                <button class="btn" type="button" data-filter="enabled" aria-pressed="false">已启用</button>
-                                <button class="btn" type="button" data-filter="disabled" aria-pressed="false">已禁用</button>
+                            <div id="kindFilter" class="segments" role="group" aria-label="申请类型">
+                                <button class="btn active" type="button" data-kind="" aria-pressed="true">全部类型</button>
+                                <button class="btn" type="button" data-kind="friend" aria-pressed="false">好友申请</button>
+                                <button class="btn" type="button" data-kind="invite" aria-pressed="false">入群邀请</button>
                             </div>
+                            <div id="statusFilter" class="segments" role="group" aria-label="处理状态">
+                                <button class="btn active" type="button" data-status="pending" aria-pressed="true">待处理</button>
+                                <button class="btn" type="button" data-status="handled" aria-pressed="false">已处理</button>
+                                <button class="btn" type="button" data-status="" aria-pressed="false">全部状态</button>
+                            </div>
+                            <button id="clearBtn" class="btn clear-danger" type="button">清理已处理</button>
                         </div>
-                        <div class="toolbar-spacer"></div>
-                        <button id="batchEnableBtn" class="btn success" type="button">全部开启</button>
-                        <button id="batchDisableBtn" class="btn danger" type="button">全部关闭</button>
+
+                        <div class="section-head">
+                            <div>
+                                <h2>申请列表</h2>
+                            </div>
+                            <span id="requestCount" class="count">0 条</span>
+                        </div>
+
+                        <div id="requestList" class="request-list" aria-busy="false">
+                            <div class="empty">正在读取申请…</div>
+                        </div>
                     </div>
 
-                    <div class="section-head">
-                        <div>
-                            <h2>群组列表</h2>
+                    <div id="groupsView" hidden>
+                        <div class="hint-bar">
+                            群组关闭后不再转发该群消息；转发前缀留空表示转发全部消息，填写后只转发以该前缀开头的消息，转发时自动去掉前缀。
                         </div>
-                        <span id="groupCount" class="count">0 个</span>
-                    </div>
 
-                    <div id="groupList" class="group-grid" aria-busy="false">
-                        <div class="empty">正在读取群组…</div>
+                        <div class="toolbar">
+                            <div class="field group-search-field">
+                                <span>搜索</span>
+                                <input id="groupSearch" class="input" type="text" placeholder="搜索群名称或群号…" />
+                            </div>
+                            <div class="field">
+                                <span>状态</span>
+                                <div id="groupFilter" class="segments" role="group" aria-label="群组状态筛选">
+                                    <button class="btn active" type="button" data-filter="all" aria-pressed="true">全部</button>
+                                    <button class="btn" type="button" data-filter="enabled" aria-pressed="false">已启用</button>
+                                    <button class="btn" type="button" data-filter="disabled" aria-pressed="false">已禁用</button>
+                                </div>
+                            </div>
+                            <div class="toolbar-spacer"></div>
+                            <button id="batchEnableBtn" class="btn success" type="button">全部开启</button>
+                            <button id="batchDisableBtn" class="btn danger" type="button">全部关闭</button>
+                        </div>
+
+                        <div class="section-head">
+                            <div>
+                                <h2>群组列表</h2>
+                            </div>
+                            <span id="groupCount" class="count">0 个</span>
+                        </div>
+
+                        <div id="groupList" class="group-grid" aria-busy="false">
+                            <div class="empty">正在读取群组…</div>
+                        </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            </div>
         </main>
     </div>
 

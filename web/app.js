@@ -483,13 +483,19 @@
         Array.prototype.forEach.call(navItems, function (item) {
             var active = item.getAttribute('data-tab') === tab;
             item.classList.toggle('active', active);
-            if (active) item.setAttribute('aria-current', 'page');
-            else item.removeAttribute('aria-current');
+            if (active) {
+                item.setAttribute('aria-current', 'page');
+                if (item.scrollIntoView) item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            } else {
+                item.removeAttribute('aria-current');
+            }
         });
         $('requestsView').hidden = tab !== 'requests';
         $('groupsView').hidden = tab !== 'groups';
         $('pageTitle').textContent = TAB_META[tab].title;
         $('pageSubtitle').textContent = TAB_META[tab].subtitle;
+        var mainEl = document.querySelector('.main');
+        if (mainEl) mainEl.scrollTop = 0;
         if (tab === 'groups') {
             $('footerStatus').textContent = '读取群组中…';
             loadGroups();
