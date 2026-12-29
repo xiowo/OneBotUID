@@ -126,7 +126,7 @@ class OutboundSender:
         if not _self_id_rejected(resp):
             return resp
 
-        retry = await api.call(action, params)=
+        retry = await api.call(action, params)
         if retry is not None and not response_failed(retry):
             self._carry_self_id = False
             logger.debug(f"[OneBotUID] 协议端不接受 self_id 参数，后续发送不再携带（接口 {action}）")
